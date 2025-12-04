@@ -1,0 +1,170 @@
+@url = http://localhost:3000
+
+### ---------------------------------------------------
+### PASO 1: PREPARACIÓN (ADMIN Y ACCESO)
+### ---------------------------------------------------
+
+### 1.1 Registrar a Mirta
+POST {{url}}/usuarios
+Content-Type: application/json
+
+{
+  "nombre": "Mirta Podóloga",
+  "email": "mirta@consultorio.com",
+  "contraseña": "mirta1234"
+}
+
+### 1.2 Iniciar Sesión (Obtener Token)
+# @name login
+POST {{url}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "mirta@consultorio.com",
+  "contraseña": "mirta1234"
+}
+
+### Guardar Token
+@token = {{login.response.body.token}}
+
+
+### ---------------------------------------------------
+### PASO 2: INVENTARIO (CARGAR PRODUCTOS)
+### ---------------------------------------------------
+
+### 2.1 Cargar "Aceite de Jarilla" (Precio: $10.000, Stock: 20)
+POST {{url}}/productos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Aceite de Jarilla",
+  "descripcion": "Frasco 50ml",
+  "precio": 10000,
+  "stock": 20
+}
+
+### 2.2 Cargar "Crema Hidratante" (Precio: $5.000, Stock: 15)
+POST {{url}}/productos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Crema Hidratante",
+  "descripcion": "Pies secos",
+  "precio": 5000,
+  "stock": 15
+}
+
+
+### ---------------------------------------------------
+### PASO 3: REGISTRAR PACIENTE
+### ---------------------------------------------------
+
+### 3.1 Registrar Paciente "Ana Gomez"
+POST {{url}}/pacientes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Ana",
+  "apellido": "Gomez",
+  "telefono": "3804112233"
+}
+
+
+### ---------------------------------------------------
+### PASO 4: SIMULACIÓN DE VENTAS (DÍA DE TRABAJO)
+### ---------------------------------------------------
+
+### 4.1 Venta 1: Cliente "Al Paso" (Sin paciente)
+### Compra: 1 Aceite ($10.000)
+### -> Recaudación Parcial: $10.000
+POST {{url}}/ventas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "id_producto": 1, "cantidad": 1 }
+  ]
+}
+
+
+### 4.2 Venta 2: Paciente Ana Gomez (Con Turno/Servicio)
+### Servicio: "Completo" ($15.000)
+### Compra: 1 Crema ($5.000)
+### -> Recaudación de esta venta: $20.000
+### -> Recaudación Acumulada: $30.000
+POST {{url}}/ventas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "id_paciente": 1,
+  "servicio_adicional": "completo",
+  "items": [
+    { "id_producto": 2, "cantidad": 1 }
+  ]
+}
+
+
+### 4.3 Venta 3: Venta Grande (Solo Productos)
+### Compra: 2 Aceites ($20.000) + 1 Crema ($5.000)
+### -> Recaudación de esta venta: $25.000
+### -> Recaudación Acumulada: $55.000
+POST {{url}}/ventas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "id_producto": 1, "cantidad": 2 },
+    { "id_producto": 2, "cantidad": 1 }
+  ]
+}
+
+
+### ---------------------------------------------------
+### PASO 5: VERIFICACIÓN PREVIA
+### ---------------------------------------------------
+
+### 5.1 Verificar Stock Restante
+### Aceites: 20 - 1 - 2 = 17
+### Cremas: 15 - 1 - 1 = 13
+GET {{url}}/productos
+Authorization: Bearer {{token}}
+
+
+### 5.2 Ver Estado "En Vivo" de la Caja
+### Debería mostrar Total: $55.000
+GET {{url}}/ventas/periodo/actual
+Authorization: Bearer {{token}}
+
+
+### ---------------------------------------------------
+### PASO 6: CIERRE DE CAJA (LA PRUEBA FINAL)
+### ---------------------------------------------------
+
+### 6.1 Verificar Historial de Ventas del Día
+GET {{url}}/ventas
+Authorization: Bearer {{token}}
+
+### 6.2 CERRAR CAJA Y VER REPORTE
+### RESULTADO ESPERADO EN EL JSON:
+### "reporte_cierre": {
+###    "recaudacion": 55000,       (10k + 20k + 25k)
+###    "productos_vendidos": 5,    (1 Aceite + 1 Crema + 2 Aceites + 1 Crema)
+###    "turnos_brindados": 1       (Solo la venta 4.2 tuvo servicio)
+### }
+POST {{url}}/ventas/cierre
+Authorization: Bearer {{token}}
+
+
+### ---------------------------------------------------
+### PASO 7: VERIFICAR REINICIO
+### ---------------------------------------------------
+
+### 7.1 La caja nueva debe estar en 0
+GET {{url}}/ventas/periodo/actual
+Authorization: Bearer {{token}}
